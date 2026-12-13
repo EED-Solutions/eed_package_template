@@ -38,8 +38,8 @@ candidate tags such as `1.2.3-rc.1`. The publisher checks the built
 distributions against the release tag. The release checkout must include Git
 tags.
 
-Configure Trusted Publishers for this repository on PyPI and TestPyPI using
-the `publish.yml` workflow and the `pypi` and `testpypi` environments.
-Prereleases publish to TestPyPI; stable releases publish to PyPI. Trusted
-Publishing uses GitHub OIDC, so no PyPI API token is needed in repository
-secrets.
+Configure a Trusted Publisher for this repository on PyPI and TestPyPI using
+the repository owner, repository name, workflow filename `publish.yml`, and
+the matching GitHub environment (`pypi` or `testpypi`). Prereleases publish to
+TestPyPI; stable releases publish to PyPI. The package-local publish job uses
+GitHub OIDC, so no PyPI API token is needed in repository secrets.

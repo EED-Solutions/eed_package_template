@@ -4,12 +4,132 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+
 jobs:
+  build:
+    name: Build release distributions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: "3.13"
+
+      - name: Build distributions
+        run: uv build --out-dir dist
+
+      - name: Check release tag matches package version
+        shell: bash
+        env:
+          RELEASE_TAG: "{% raw %}${{ github.event.release.tag_name }}{% endraw %}"
+        run: |
+          python - <<'PY'
+          import email
+          import os
+          import re
+          import tarfile
+          import zipfile
+          from pathlib import Path
+
+          release_tag = os.environ["RELEASE_TAG"]
+          match = re.fullmatch(
+              r"(?P<release>\d+\.\d+\.\d+)(?:-rc\.(?P<rc>\d+))?",
+              release_tag,
+          )
+          if match is None:
+              raise SystemExit(f"Unsupported release tag format: {release_tag}")
+
+          expected_version = match["release"]
+          if match["rc"] is not None:
+              expected_version += f"rc{match['rc']}"
+
+          wheels = list(Path("dist").glob("*.whl"))
+          source_distributions = list(Path("dist").glob("*.tar.gz"))
+          if len(wheels) != 1 or len(source_distributions) != 1:
+              raise SystemExit("Expected one wheel and one source distribution.")
+
+          with zipfile.ZipFile(wheels[0]) as wheel:
+              metadata_path = next(
+                  (
+                      name
+                      for name in wheel.namelist()
+                      if name.endswith(".dist-info/METADATA")
+                  ),
+                  None,
+              )
+              if metadata_path is None:
+                  raise SystemExit("Wheel is missing its METADATA file.")
+              wheel_version = email.message_from_bytes(
+                  wheel.read(metadata_path)
+              )["Version"]
+
+          with tarfile.open(source_distributions[0], "r:gz") as source:
+              package_info = next(
+                  (
+                      member
+                      for member in source.getmembers()
+                      if member.isfile() and member.name.endswith("/PKG-INFO")
+                  ),
+                  None,
+              )
+              if package_info is None:
+                  raise SystemExit("Source distribution is missing PKG-INFO.")
+              package_info_file = source.extractfile(package_info)
+              if package_info_file is None:
+                  raise SystemExit("Could not read PKG-INFO.")
+              with package_info_file:
+                  source_version = email.message_from_bytes(
+                      package_info_file.read()
+                  )["Version"]
+
+          if wheel_version != source_version:
+              raise SystemExit(
+                  f"Wheel version '{wheel_version}' does not match source "
+                  f"distribution version '{source_version}'."
+              )
+          if wheel_version != expected_version:
+              raise SystemExit(
+                  f"Release tag '{release_tag}' expects version "
+                  f"'{expected_version}', but built package version is "
+                  f"'{wheel_version}'."
+              )
+          PY
+
+      - name: Upload distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+          if-no-files-found: error
+
   publish:
-    name: Publish release distributions
-    uses: EED-Solutions/eed_reusable_workflows/.github/workflows/callable_publish_pypi.yml@0.4.0
-    with:
-      publish_to_testpypi: {% raw %}${{ github.event.release.prerelease }}{% endraw %}
+    name: Publish package
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: {% raw %}${{ github.event.release.prerelease && 'testpypi' || 'pypi' }}{% endraw %}
     permissions:
       contents: read
       id-token: write
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+
+      - name: Publish distributions
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: {% raw %}${{ github.event.release.prerelease && 'https://test.pypi.org/legacy/' || 'https://upload.pypi.org/legacy/' }}{% endraw %}
