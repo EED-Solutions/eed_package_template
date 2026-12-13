@@ -30,9 +30,12 @@ and is excluded from generated repositories.
 
 ## Publishing generated packages
 
-PyPI is the distribution target for public packages. A generated repository
-publishes when a GitHub Release is published; its release tag must exactly
-match the version in `pyproject.toml`.
+PyPI is the distribution target for public packages. Package versions are
+derived from Git tags with Hatch-VCS; they are not hard-coded in
+`pyproject.toml`. A generated repository publishes when a GitHub Release is
+published. Use stable tags such as `1.2.3` and prerelease tags such as
+`1.2.3-rc.1`; the shared publisher verifies that the built distribution
+metadata matches the release tag. The release checkout must include Git tags.
 
 Before the first release:
 
@@ -137,7 +140,6 @@ separate migration PR, not `copier update` (which requires an existing
      --data project_name=eed-basic-utils \
      --data package_slug=eed_basic_utils \
      --data "description=<existing package description>" \
-     --data "package_version=<current package version>" \
      --data github_org=EED-Solutions \
      --data use_basic_utils=false \
      gh:EED-Solutions/eed_package_template path/to/eed_basic_utils-template-preview

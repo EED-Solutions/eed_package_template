@@ -1,6 +1,6 @@
 [project]
 name = "{{ project_name }}"
-version = "{{ package_version }}"
+dynamic = ["version"]
 description = "{{ description }}"
 readme = "README.md"
 authors = [
@@ -14,8 +14,12 @@ dependencies = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "vcs"
+fallback-version = "0.0.0"
 
 [dependency-groups]
 dev = [
