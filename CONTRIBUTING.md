@@ -119,6 +119,43 @@ pins its action dependencies.
 9. Update the remaining Copier-generated repositories from the final template
    tag. Use a PR for each repository and wait for its CI before merging.
 
+## Adopting the template in an existing repository
+
+`eed_basic_utils` is not currently Copier-managed. Its first adoption is a
+separate migration PR, not `copier update` (which requires an existing
+`.copier-answers.yml`).
+
+1. Finish the template release first: merge after template CI passes, validate
+   `0.2.0-rc.1` in the canary, then publish stable template tag `0.2.0` on the
+   validated commit.
+2. Create a feature branch in `eed_basic_utils`. Render a preview from the
+   stable template tag into a separate directory, using the existing package
+   name, slug, description, and version:
+
+   ```bash
+   copier copy --trust --vcs-ref 0.2.0 \
+     --data project_name=eed-basic-utils \
+     --data package_slug=eed_basic_utils \
+     --data "description=<existing package description>" \
+     --data "package_version=<current package version>" \
+     --data github_org=EED-Solutions \
+     --data use_basic_utils=false \
+     gh:EED-Solutions/eed_package_template path/to/eed_basic_utils-template-preview
+   ```
+
+3. Compare the preview with the existing repository. Bring in the template's
+   CI, publishing, ruleset, and project configuration as appropriate, but
+   preserve `eed_basic_utils`'s public API, implementation, tests, and current
+   release metadata. Do not overwrite the existing repository wholesale.
+4. Add the preview's `.copier-answers.yml` to the repository so future changes
+   can use `copier update`. Keep `use_basic_utils` disabled: this package is
+   itself the utility, so it must not depend on itself.
+5. After merging project metadata, run `uv lock`, then validate with
+   `uv sync --locked`, pytest, coverage, Ruff, and `uv build`. Open a PR in
+   `eed_basic_utils` and verify its generated CI and release rules before
+   merging. Future template changes can then use `copier update` in a separate
+   PR.
+
 If a canary check fails, fix the layer responsible and repeat the validation.
 A fix to an action requires a new action version and an updated action pin in
 `eed_reusable_workflows`. A workflow fix requires a new workflow candidate tag
