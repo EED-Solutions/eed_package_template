@@ -1,0 +1,15 @@
+from {{ package_slug }} import hello_world
+
+
+def test_hello_world() -> None:
+    """
+    Test the hello_world function.
+
+    This test verifies that the hello_world function returns a greeting.
+    """
+    result = hello_world()
+{% if use_basic_utils %}
+    assert result.startswith("Hello from ")
+{% else %}
+    assert result == "Hello, world!"
+{% endif %}

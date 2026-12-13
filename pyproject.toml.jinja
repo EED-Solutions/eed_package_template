@@ -1,14 +1,16 @@
 [project]
-name = "eed-package-template"
-version = "0.2.0"
-description = "Add your description here"
+name = "{{ project_name }}"
+version = "{{ package_version }}"
+description = "{{ description }}"
 readme = "README.md"
 authors = [
     { name = "EED85", email = "eric.brahmann@eed-solutions.de" }
 ]
 requires-python = ">=3.12"
 dependencies = [
+{% if use_basic_utils %}
     "eed-basic-utils",
+{% endif %}
 ]
 
 [build-system]
@@ -24,7 +26,7 @@ dev = [
 ]
 
 [project.scripts]
-hello_world = "eed_package_template.hello_world:hello_world"
+hello_world = "{{ package_slug }}.hello_world:hello_world"
 
 [tool.ruff]
 # Set the maximum line length to 79.
@@ -48,4 +50,6 @@ select = [
 ignore = ["E501"]  # Line too long (let black handle this)
 
 [tool.uv.sources]
+{% if use_basic_utils %}
 eed-basic-utils = { git = "https://github.com/EED-Solutions/eed_basic_utils" }
+{% endif %}
