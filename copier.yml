@@ -6,6 +6,7 @@
 #   copier update
 
 _skip_if_exists:
+  - "README.md"
   - "uv.lock"
 
 # ---- questions -----------------------------------------------------------
