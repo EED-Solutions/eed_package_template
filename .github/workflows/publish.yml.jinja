@@ -7,7 +7,7 @@ on:
 jobs:
   publish:
     name: Publish release distributions
-    uses: EED-Solutions/eed_reusable_workflows/.github/workflows/callable_publish_pypi.yml@0.4.0-rc.1
+    uses: EED-Solutions/eed_reusable_workflows/.github/workflows/callable_publish_pypi.yml@0.4.0
     with:
       publish_to_testpypi: {% raw %}${{ github.event.release.prerelease }}{% endraw %}
     permissions:
