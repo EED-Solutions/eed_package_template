@@ -8,17 +8,25 @@ and is excluded from generated repositories.
 
 - `template-ci.yml` runs in this repository. It renders a sample project and
   validates the generated project. It uses standard external setup actions
-  and does not depend on `eed_gha_workflows`.
+  and does not depend on `eed_reusable_workflows`.
 - `ci.yml.jinja` renders as `.github/workflows/ci.yml` in generated
   repositories. That workflow calls the reusable Ruff, pytest, and coverage
   workflows in
-  [`eed_gha_workflows`](https://github.com/EED-Solutions/eed_gha_workflows).
+  [`eed_reusable_workflows`](https://github.com/EED-Solutions/eed_reusable_workflows).
+- Those reusable workflows call composite actions maintained separately in
+  [`eed_composite_actions`](https://github.com/EED-Solutions/eed_composite_actions).
+  They pin action versions centrally, so generated package repositories only need
+  to pin the reusable-workflow version.
 - `publish.yml.jinja` renders as `.github/workflows/publish.yml` in generated
   repositories. It publishes GitHub prereleases to TestPyPI and stable GitHub
   Releases to PyPI through the shared reusable workflow.
-- The generated workflow and the shared reusable workflows pin their
-  dependencies to exact `eed_gha_workflows` release tags. Keep the references
-  consistent when upgrading the shared workflow version.
+- The generated workflows pin exact `eed_reusable_workflows` release tags. Never
+  use `main` for generated repositories.
+- The template supplies the initial `uv.lock`; Copier skips it on updates so
+  each generated project owns its lockfile. Run `uv lock` and commit the
+  refreshed file when changing project or dependency metadata.
+- `use_basic_utils` is an optional Copier choice, disabled by default; template
+  CI validates renders with the option both disabled and enabled.
 
 ## Publishing generated packages
 
@@ -49,22 +57,34 @@ before relying on production publishing.
 
 ## Releasing shared CI changes through the template
 
-The shared workflow release and template release are separate versions.
-Release candidates are used to validate the shared workflows through a
-Copier-generated canary before publishing a stable shared-workflow tag.
+The action, reusable-workflow, and template releases are separate. Consumers
+use reusable workflows as the supported interface; the workflow repository
+pins its action dependencies.
 
-1. Make changes to the actions and reusable workflows in
-   `eed_gha_workflows`. Its own pull-request CI runs Ruff directly; it must not
-   depend on a shared-workflow release tag that does not exist yet.
-2. Merge the shared-workflow changes, wait for the `main` Ruff CI to pass, and
-   create an immutable shared-workflow prerelease tag on that exact `main`
-   commit, for example `1.0.0-rc.1`. Mark it as a prerelease on GitHub. Never
-   move or reuse a published tag.
+### When composite actions change
+
+1. Make the action change in `eed_composite_actions`. Its pull-request CI invokes
+   actions from the current checkout and runs the pytest matrix, coverage,
+   Ruff, and YAML checks.
+2. Merge after CI passes and publish a new immutable action version. Action
+   versions are independent of workflow versions.
+3. Update the relevant action pin in `eed_reusable_workflows`. Do not point a
+   released workflow at `main`.
+4. Release that workflow change using the workflow candidate/canary process
+   below. Generated packages do not need an action-reference update.
+
+### When reusable workflows change
+
+1. Make the change in `eed_reusable_workflows`. Its own pull-request CI runs Ruff
+   directly and does not depend on a workflow release tag that may not exist.
+2. Merge the change after CI passes. Create an immutable workflow prerelease
+   tag on that commit (for example, `<next-workflow-version>-rc.1`) and mark it
+   as a GitHub prerelease. Never move or reuse a published tag.
 3. Create and push a feature branch in `eed_package_template`. Update the
    shared-workflow references in `ci.yml.jinja` and `publish.yml.jinja` to the
    candidate tag. Keep the generated ruleset's required status-check names
-   aligned with the generated CI jobs. Do not change `template-ci.yml` for a
-   shared-workflow release; it remains independent of `eed_gha_workflows`.
+   aligned with the generated CI jobs. Do not change `template-ci.yml`; it
+   remains independent of `eed_reusable_workflows`.
 4. Run the template's Copier-validation workflow on the PR. In the dedicated
    `eed_gha_workflow_testing` repository, update from the pushed template
    branch:
@@ -75,13 +95,12 @@ Copier-generated canary before publishing a stable shared-workflow tag.
 
    Open a PR in the canary repository. Verify that generated Ruff, the pytest
    matrix, and coverage jobs all resolve and pass.
-5. After the candidate passes, create the stable shared-workflow tag (for
-   example, `1.0.0`) on the same commit as the successful candidate tag. Do
-   not rename or move the prerelease tag. Update the template branch
-   references in `ci.yml.jinja` and `publish.yml.jinja` from the candidate
-   tag to the stable tag, then repeat the template and canary validation from
-   that branch.
-6. Once the stable shared-workflow reference passes in the canary, merge the
+5. After the candidate passes, create the stable workflow tag (for example,
+   `<next-workflow-version>`) on the same commit as the successful candidate
+   tag. Do not rename or move the prerelease tag. Update the template branch references in
+   `ci.yml.jinja` and `publish.yml.jinja` from the candidate tag to the stable
+   tag, then repeat template and canary validation from that branch.
+6. Once the stable workflow reference passes in the canary, merge the
    template PR and wait for Copier-validation CI to pass on `main`.
 7. Create a template prerelease tag on the tested template `main` commit, such
    as `<next-template-version>-rc.1` (for example, `0.2.0-rc.1`). In the
@@ -101,14 +120,16 @@ Copier-generated canary before publishing a stable shared-workflow tag.
    tag. Use a PR for each repository and wait for its CI before merging.
 
 If a canary check fails, fix the layer responsible and repeat the validation.
-A fix to `eed_gha_workflows` requires a new candidate tag (for example,
-`1.0.0-rc.2`) on the corrected commit and an updated template reference. A
-template fix requires another template prerelease (for example,
+A fix to an action requires a new action version and an updated action pin in
+`eed_reusable_workflows`. A workflow fix requires a new workflow candidate tag
+(for example, `<next-workflow-version>-rc.2`) and an updated template
+reference. A template fix requires another template prerelease (for example,
 `<next-template-version>-rc.2`). Do not overwrite an existing release or
 prerelease tag.
 
 ## Related documentation
 
-The shared actions, reusable workflow interfaces, and shared release policy
-are documented in the
-[`eed_gha_workflows` README](https://github.com/EED-Solutions/eed_gha_workflows#readme).
+The action release process is documented in the
+[`eed_composite_actions` README](https://github.com/EED-Solutions/eed_composite_actions#readme).
+Reusable workflow interfaces and releases are documented in the
+[`eed_reusable_workflows` README](https://github.com/EED-Solutions/eed_reusable_workflows#readme).

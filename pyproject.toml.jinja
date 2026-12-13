@@ -8,7 +8,9 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+{% if use_basic_utils %}
     "eed-basic-utils",
+{% endif %}
 ]
 
 [build-system]
@@ -48,4 +50,6 @@ select = [
 ignore = ["E501"]  # Line too long (let black handle this)
 
 [tool.uv.sources]
+{% if use_basic_utils %}
 eed-basic-utils = { git = "https://github.com/EED-Solutions/eed_basic_utils" }
+{% endif %}

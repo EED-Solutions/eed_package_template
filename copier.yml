@@ -5,6 +5,9 @@
 # Update an existing project that was created from this template:
 #   copier update
 
+_skip_if_exists:
+  - "uv.lock"
+
 # ---- questions -----------------------------------------------------------
 _answers_file: ".copier-answers.yml"
 
@@ -46,6 +49,11 @@ package_version:
   help: Initial package version.
   default: "0.1.0"
   validator: "{% if not package_version %}Package version must not be empty.{% endif %}"
+
+use_basic_utils:
+  type: bool
+  help: Include eed-basic-utils and use it to identify the repository root.
+  default: false
 
 github_org:
   type: str
