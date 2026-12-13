@@ -32,7 +32,9 @@ jobs:
             "${GITHUB_WORKSPACE}" "${rendered_dir}"
           publish_workflow="${rendered_dir}/.github/workflows/publish.yml"
           test -f "${publish_workflow}"
+          grep -Fq "uses: EED-Solutions/eed_composite_actions/.github/actions/install_uv@0.1.0" "${publish_workflow}"
           grep -Fq "uses: pypa/gh-action-pypi-publish@release/v1" "${publish_workflow}"
+          ! grep -Fq "uses: astral-sh/setup-uv@" "${publish_workflow}"
           ! grep -Fq "callable_publish_pypi.yml" "${publish_workflow}"
           test "$(grep -Fc 'id-token: write' "${publish_workflow}")" -eq 1
           grep -Fq "testpypi" "${publish_workflow}"

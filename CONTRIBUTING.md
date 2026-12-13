@@ -15,8 +15,8 @@ and is excluded from generated repositories.
   [`eed_reusable_workflows`](https://github.com/EED-Solutions/eed_reusable_workflows).
 - Those reusable workflows call composite actions maintained separately in
   [`eed_composite_actions`](https://github.com/EED-Solutions/eed_composite_actions).
-  They pin action versions centrally, so generated package repositories only need
-  to pin the reusable-workflow version.
+  They pin action versions centrally. The package-local publisher also uses the
+  released `install_uv` composite action directly.
 - `publish.yml.jinja` renders as `.github/workflows/publish.yml` in generated
   repositories. It builds and validates release distributions, then publishes
   them directly from the package repository to TestPyPI or PyPI with the PyPA
@@ -28,6 +28,8 @@ and is excluded from generated repositories.
   guide and remains template-managed.
 - Generated CI workflows pin exact `eed_reusable_workflows` release tags. Never
   use `main` for generated repositories.
+- The package-local publisher pins the exact `eed_composite_actions` release
+  containing `install_uv`. Do not use `main`.
 - The template supplies the initial `uv.lock`; Copier skips it on updates so
   each generated project owns its lockfile. Run `uv lock` and commit the
   refreshed file when changing project or dependency metadata.
@@ -76,10 +78,12 @@ pins its action dependencies.
    Ruff, and YAML checks.
 2. Merge after CI passes and publish a new immutable action version. Action
    versions are independent of workflow versions.
-3. Update the relevant action pin in `eed_reusable_workflows`. Do not point a
-   released workflow at `main`.
+3. Update the relevant action pins in `eed_reusable_workflows` and, when an
+   action is used directly by the package publisher, in
+   `publish.yml.jinja`. Do not point a released workflow or template at `main`.
 4. Release that workflow change using the workflow candidate/canary process
-   below. Generated packages do not need an action-reference update.
+   below. Generated packages receive publisher action-pin changes through
+   Copier updates.
 
 ### When reusable workflows change
 
