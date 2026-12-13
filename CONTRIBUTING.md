@@ -20,6 +20,10 @@ and is excluded from generated repositories.
 - `publish.yml.jinja` renders as `.github/workflows/publish.yml` in generated
   repositories. It publishes GitHub prereleases to TestPyPI and stable GitHub
   Releases to PyPI through the shared reusable workflow.
+- `README.md.jinja` renders as the starter package README. Copier skips an
+  existing `README.md` during updates so each package can maintain its own
+  documentation. `README_maintaining.md.jinja` renders the shared maintenance
+  guide and remains template-managed.
 - The generated workflows pin exact `eed_reusable_workflows` release tags. Never
   use `main` for generated repositories.
 - The template supplies the initial `uv.lock`; Copier skips it on updates so
@@ -30,9 +34,12 @@ and is excluded from generated repositories.
 
 ## Publishing generated packages
 
-PyPI is the distribution target for public packages. A generated repository
-publishes when a GitHub Release is published; its release tag must exactly
-match the version in `pyproject.toml`.
+PyPI is the distribution target for public packages. Package versions are
+derived from Git tags with Hatch-VCS; they are not hard-coded in
+`pyproject.toml`. A generated repository publishes when a GitHub Release is
+published. Use stable tags such as `1.2.3` and prerelease tags such as
+`1.2.3-rc.1`; the shared publisher verifies that the built distribution
+metadata matches the release tag. The release checkout must include Git tags.
 
 Before the first release:
 
@@ -119,42 +126,21 @@ pins its action dependencies.
 9. Update the remaining Copier-generated repositories from the final template
    tag. Use a PR for each repository and wait for its CI before merging.
 
-## Adopting the template in an existing repository
+## Updating generated packages
 
-`eed_basic_utils` is not currently Copier-managed. Its first adoption is a
-separate migration PR, not `copier update` (which requires an existing
-`.copier-answers.yml`).
+For a repository that already has `.copier-answers.yml`, run
+`uvx copier update --trust --vcs-ref <template-tag>` from that repository's
+root. Use a candidate tag for a dry run and a stable tag for the final update.
+Review and validate the changes in a feature branch before opening a PR.
 
-1. Finish the template release first: merge after template CI passes, validate
-   `0.2.0-rc.1` in the canary, then publish stable template tag `0.2.0` on the
-   validated commit.
-2. Create a feature branch in `eed_basic_utils`. Render a preview from the
-   stable template tag into a separate directory, using the existing package
-   name, slug, description, and version:
+Copier preserves each package's existing `README.md` and `uv.lock`. Review the
+template-managed `README_maintaining.md` and workflow changes, preserve
+package-specific code and tests, and run `uv lock` when project metadata or
+dependencies change.
 
-   ```bash
-   copier copy --trust --vcs-ref 0.2.0 \
-     --data project_name=eed-basic-utils \
-     --data package_slug=eed_basic_utils \
-     --data "description=<existing package description>" \
-     --data "package_version=<current package version>" \
-     --data github_org=EED-Solutions \
-     --data use_basic_utils=false \
-     gh:EED-Solutions/eed_package_template path/to/eed_basic_utils-template-preview
-   ```
-
-3. Compare the preview with the existing repository. Bring in the template's
-   CI, publishing, ruleset, and project configuration as appropriate, but
-   preserve `eed_basic_utils`'s public API, implementation, tests, and current
-   release metadata. Do not overwrite the existing repository wholesale.
-4. Add the preview's `.copier-answers.yml` to the repository so future changes
-   can use `copier update`. Keep `use_basic_utils` disabled: this package is
-   itself the utility, so it must not depend on itself.
-5. After merging project metadata, run `uv lock`, then validate with
-   `uv sync --locked`, pytest, coverage, Ruff, and `uv build`. Open a PR in
-   `eed_basic_utils` and verify its generated CI and release rules before
-   merging. Future template changes can then use `copier update` in a separate
-   PR.
+For a repository that is not yet Copier-managed, first bring in the template
+configuration and `.copier-answers.yml` in a dedicated migration PR. Only
+subsequent updates can use `copier update`.
 
 If a canary check fails, fix the layer responsible and repeat the validation.
 A fix to an action requires a new action version and an updated action pin in

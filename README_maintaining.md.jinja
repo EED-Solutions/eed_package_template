@@ -1,0 +1,45 @@
+# Maintaining {{ package_slug }}
+
+This guide covers the shared setup and release process for this package.
+Keep package-specific usage and API documentation in `README.md`.
+
+## Updating from the Copier template
+
+Run this command from the root of this repository, using the template tag you
+want to adopt:
+
+```bash
+uvx copier update --trust --vcs-ref <template-tag>
+```
+
+Use an immutable release tag for reproducible updates. Review the generated
+changes in a feature branch and preserve the package's public API,
+implementation, and tests.
+
+The template skips an existing `README.md` and `uv.lock` during updates.
+`README.md` belongs to this package; this maintenance guide remains
+template-managed. If project or dependency metadata changes, run `uv lock` and
+commit the refreshed lockfile so `uv sync --locked` succeeds.
+
+## Repository setup
+
+Import the JSON files in `.github/rulesets/` through the repository's GitHub
+settings; adding the files alone does not activate the rules.
+
+Generated CI workflows call the shared workflows in
+[`EED-Solutions/eed_reusable_workflows`](https://github.com/EED-Solutions/eed_reusable_workflows).
+Keep their references pinned to published release tags, not `main`.
+
+## Publishing
+
+Package versions are derived from Git tags with Hatch-VCS; they are not
+hard-coded in `pyproject.toml`. Use stable tags such as `1.2.3` and release
+candidate tags such as `1.2.3-rc.1`. The publisher checks the built
+distributions against the release tag. The release checkout must include Git
+tags.
+
+Configure Trusted Publishers for this repository on PyPI and TestPyPI using
+the `publish.yml` workflow and the `pypi` and `testpypi` environments.
+Prereleases publish to TestPyPI; stable releases publish to PyPI. Trusted
+Publishing uses GitHub OIDC, so no PyPI API token is needed in repository
+secrets.
