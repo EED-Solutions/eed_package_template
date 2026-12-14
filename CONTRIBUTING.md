@@ -15,17 +15,21 @@ and is excluded from generated repositories.
   [`eed_reusable_workflows`](https://github.com/EED-Solutions/eed_reusable_workflows).
 - Those reusable workflows call composite actions maintained separately in
   [`eed_composite_actions`](https://github.com/EED-Solutions/eed_composite_actions).
-  They pin action versions centrally, so generated package repositories only need
-  to pin the reusable-workflow version.
+  They pin action versions centrally. The package-local publisher also uses the
+  released `install_uv` composite action directly.
 - `publish.yml.jinja` renders as `.github/workflows/publish.yml` in generated
-  repositories. It publishes GitHub prereleases to TestPyPI and stable GitHub
-  Releases to PyPI through the shared reusable workflow.
+  repositories. It builds and validates release distributions, then publishes
+  them directly from the package repository to TestPyPI or PyPI with the PyPA
+  publishing action. PyPI Trusted Publishing does not support delegating this
+  job to a reusable workflow.
 - `README.md.jinja` renders as the starter package README. Copier skips an
   existing `README.md` during updates so each package can maintain its own
   documentation. `README_maintaining.md.jinja` renders the shared maintenance
   guide and remains template-managed.
-- The generated workflows pin exact `eed_reusable_workflows` release tags. Never
+- Generated CI workflows pin exact `eed_reusable_workflows` release tags. Never
   use `main` for generated repositories.
+- The package-local publisher pins the exact `eed_composite_actions` release
+  containing `install_uv`. Do not use `main`.
 - The template supplies the initial `uv.lock`; Copier skips it on updates so
   each generated project owns its lockfile. Run `uv lock` and commit the
   refreshed file when changing project or dependency metadata.
@@ -38,7 +42,7 @@ PyPI is the distribution target for public packages. Package versions are
 derived from Git tags with Hatch-VCS; they are not hard-coded in
 `pyproject.toml`. A generated repository publishes when a GitHub Release is
 published. Use stable tags such as `1.2.3` and prerelease tags such as
-`1.2.3-rc.1`; the shared publisher verifies that the built distribution
+`1.2.3-rc.1`; the package-local workflow verifies that the built distribution
 metadata matches the release tag. The release checkout must include Git tags.
 
 Before the first release:
@@ -52,15 +56,14 @@ Before the first release:
    already exists on either index, add a regular
    [Trusted Publisher](https://docs.pypi.org/trusted-publishers/adding-a-publisher/)
    instead.
-3. Keep the shared workflow reference in `publish.yml.jinja` aligned with the
-   released version used in `ci.yml.jinja`.
+3. Use the workflow filename `publish.yml` and the matching environment name
+   (`pypi` or `testpypi`) in each Trusted Publisher configuration.
 
 Publishing a GitHub prerelease sends its distributions to TestPyPI. Use that
 to validate the publishing path in the canary repository. Publishing a stable
-GitHub Release sends distributions to PyPI. The reusable workflow uses OIDC;
-do not add a PyPI API token to repository secrets. Because the publisher is a
-reusable workflow, verify the Trusted Publisher configuration with the canary
-before relying on production publishing.
+GitHub Release sends distributions to PyPI. The package-local publish job uses
+GitHub OIDC; do not add a PyPI API token to repository secrets. Keep
+`id-token: write` limited to that publish job.
 
 ## Releasing shared CI changes through the template
 
@@ -75,10 +78,12 @@ pins its action dependencies.
    Ruff, and YAML checks.
 2. Merge after CI passes and publish a new immutable action version. Action
    versions are independent of workflow versions.
-3. Update the relevant action pin in `eed_reusable_workflows`. Do not point a
-   released workflow at `main`.
+3. Update the relevant action pins in `eed_reusable_workflows` and, when an
+   action is used directly by the package publisher, in
+   `publish.yml.jinja`. Do not point a released workflow or template at `main`.
 4. Release that workflow change using the workflow candidate/canary process
-   below. Generated packages do not need an action-reference update.
+   below. Generated packages receive publisher action-pin changes through
+   Copier updates.
 
 ### When reusable workflows change
 
@@ -88,10 +93,11 @@ pins its action dependencies.
    tag on that commit (for example, `<next-workflow-version>-rc.1`) and mark it
    as a GitHub prerelease. Never move or reuse a published tag.
 3. Create and push a feature branch in `eed_package_template`. Update the
-   shared-workflow references in `ci.yml.jinja` and `publish.yml.jinja` to the
-   candidate tag. Keep the generated ruleset's required status-check names
-   aligned with the generated CI jobs. Do not change `template-ci.yml`; it
-   remains independent of `eed_reusable_workflows`.
+   shared-workflow reference in `ci.yml.jinja` to the candidate tag. The
+   package-local publisher in `publish.yml.jinja` does not use a reusable
+   workflow. Keep the generated ruleset's required status-check names aligned
+   with the generated CI jobs. Do not change `template-ci.yml`; it remains
+   independent of `eed_reusable_workflows`.
 4. Run the template's Copier-validation workflow on the PR. In the dedicated
    `eed_gha_workflow_testing` repository, update from the pushed template
    branch:
@@ -104,9 +110,9 @@ pins its action dependencies.
    matrix, and coverage jobs all resolve and pass.
 5. After the candidate passes, create the stable workflow tag (for example,
    `<next-workflow-version>`) on the same commit as the successful candidate
-   tag. Do not rename or move the prerelease tag. Update the template branch references in
-   `ci.yml.jinja` and `publish.yml.jinja` from the candidate tag to the stable
-   tag, then repeat template and canary validation from that branch.
+   tag. Do not rename or move the prerelease tag. Update the template branch
+   reference in `ci.yml.jinja` from the candidate tag to the stable tag, then
+   repeat template and canary validation from that branch.
 6. Once the stable workflow reference passes in the canary, merge the
    template PR and wait for Copier-validation CI to pass on `main`.
 7. Create a template prerelease tag on the tested template `main` commit, such
