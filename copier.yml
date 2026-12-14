@@ -45,6 +45,13 @@ description:
   help: Short description for pyproject [project] description.
   default: Add your description here
 
+keywords:
+  type: yaml
+  help: >-
+    Optional PyPI search keywords as a YAML list, e.g.
+    [utilities, filesystem, git].
+  default: []
+
 use_basic_utils:
   type: bool
   help: Include eed-basic-utils and use it to identify the repository root.
