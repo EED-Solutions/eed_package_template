@@ -3,6 +3,15 @@ name = "{{ project_name }}"
 dynamic = ["version"]
 description = "{{ description }}"
 readme = "README.md"
+license = "MIT"
+keywords = {{ keywords | tojson }}
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3 :: Only",
+]
 authors = [
     { name = "EED85", email = "eric.brahmann@eed-solutions.de" }
 ]
@@ -31,6 +40,11 @@ dev = [
 
 [project.scripts]
 hello_world = "{{ package_slug }}.hello_world:hello_world"
+
+[project.urls]
+Homepage = "https://github.com/{{ github_org }}/{{ package_slug }}"
+Repository = "https://github.com/{{ github_org }}/{{ package_slug }}"
+Issues = "https://github.com/{{ github_org }}/{{ package_slug }}/issues"
 
 [tool.ruff]
 # Set the maximum line length to 79.

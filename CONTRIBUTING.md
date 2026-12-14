@@ -7,8 +7,9 @@ and is excluded from generated repositories.
 ## CI workflow roles
 
 - `template-ci.yml` runs in this repository. It renders a sample project and
-  validates the generated project. It uses standard external setup actions
-  and does not depend on `eed_reusable_workflows`.
+  validates the generated project. It uses the released checkout and uv setup
+  actions from `eed_composite_actions` and does not depend on
+  `eed_reusable_workflows`.
 - `ci.yml.jinja` renders as `.github/workflows/ci.yml` in generated
   repositories. That workflow calls the reusable Ruff, pytest, and coverage
   workflows in
